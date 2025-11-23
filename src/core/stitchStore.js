@@ -10,6 +10,7 @@ let stitchState = {
     framerate: config.streaming.defaultFramerate,
     bitrate: config.streaming.defaultBitrate,
     outputFormat: 'hls',
+    audioStreamId: null,
   },
   startedAt: null,
   process: null,

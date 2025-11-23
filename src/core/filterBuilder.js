@@ -49,6 +49,19 @@ function generateFilterComplex(streams, config) {
   return filters.join(';');
 }
 
+/**
+ * Get audio stream index from streams array by audioStreamId
+ */
+function getAudioStreamIndex(streams, audioStreamId) {
+  if (!audioStreamId) {
+    return -1;
+  }
+  
+  const index = streams.findIndex(stream => stream.id === audioStreamId);
+  return index;
+}
+
 module.exports = {
   generateFilterComplex,
+  getAudioStreamIndex,
 };

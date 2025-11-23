@@ -2,7 +2,7 @@ const ffmpeg = require('fluent-ffmpeg');
 const path = require('path');
 const logger = require('../utils/logger');
 const { ensureDirectoryExists, getStoragePaths } = require('../helpers/fileSystem');
-const { generateFilterComplex } = require('../core/filterBuilder');
+const { generateFilterComplex, getAudioStreamIndex } = require('../core/filterBuilder');
 const { buildSrtUrl, getSrtInputOptions } = require('../core/srtHandler');
 const { getLayoutDimensions } = require('../core/layoutManager');
 const { 
@@ -73,6 +73,27 @@ async function startStitching(streams, stitchConfig) {
       args.push('-filter_complex', filterComplex);
     }
     
+    // Map video output
+    if (filterComplex) {
+      args.push('-map', '[outv]');
+    } else {
+      args.push('-map', '0:v');
+    }
+    
+    // Map audio from selected stream or disable audio
+    const audioStreamIndex = getAudioStreamIndex(usedStreams, stitchConfig.audioStreamId);
+    
+    if (audioStreamIndex >= 0) {
+      logger.info(`Using audio from stream index ${audioStreamIndex} (ID: ${stitchConfig.audioStreamId})`);
+      args.push('-map', `${audioStreamIndex}:a`);
+      args.push('-c:a', 'aac');
+      args.push('-b:a', '128k');
+      args.push('-ar', '44100');
+    } else {
+      logger.info('No audio selected - output will have no audio track');
+      args.push('-an'); // Disable audio
+    }
+    
     // Get video encoding options
     const videoOptions = getVideoEncodingOptions(stitchConfig);
     const outputFormat = stitchConfig.outputFormat || 'hls';
@@ -81,7 +102,10 @@ async function startStitching(streams, stitchConfig) {
     if (outputFormat === 'hls' || outputFormat === 'both') {
       const hlsConfig = getHlsOutputConfig(filterComplex);
       
-      args.push(...hlsConfig.options);
+      // Don't use the map options from hlsConfig as we already added them
+      const hlsOptions = hlsConfig.options.filter(opt => opt !== '-map' && opt !== '[outv]' && opt !== '0:v');
+      
+      args.push(...hlsOptions);
       args.push(...videoOptions);
       args.push(hlsConfig.path);
       
@@ -92,7 +116,10 @@ async function startStitching(streams, stitchConfig) {
     if (outputFormat === 'srt' || outputFormat === 'both') {
       const srtConfig = getSrtOutputConfig(filterComplex);
       
-      args.push(...srtConfig.options);
+      // Don't use the map options from srtConfig as we already added them
+      const srtOptions = srtConfig.options.filter(opt => opt !== '-map' && opt !== '[outv]' && opt !== '0:v');
+      
+      args.push(...srtOptions);
       args.push(...videoOptions);
       args.push(srtConfig.url);
       

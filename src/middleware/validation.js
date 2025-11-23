@@ -48,6 +48,7 @@ exports.validateStitchConfig = (req, res, next) => {
     framerate: Joi.number().min(15).max(60).default(30),
     bitrate: Joi.string().pattern(/^\d+[kKmM]?$/).default('4000k'),
     outputFormat: Joi.string().valid('hls', 'srt', 'both').default('hls'),
+    audioStreamId: Joi.string().allow(null, '').optional().default(null),
   });
 
   const { error, value } = schema.validate(req.body);

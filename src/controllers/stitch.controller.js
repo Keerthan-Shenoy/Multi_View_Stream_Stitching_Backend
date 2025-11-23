@@ -23,6 +23,7 @@ async function startStitching(req, res, next) {
       framerate: req.body.framerate || state.config.framerate,
       bitrate: req.body.bitrate || state.config.bitrate,
       outputFormat: req.body.outputFormat || 'hls',
+      audioStreamId: req.body.audioStreamId || null,
     };
     
     // Get enabled streams
@@ -30,6 +31,17 @@ async function startStitching(req, res, next) {
     
     if (streams.length === 0) {
       return sendError(res, 'No enabled streams available', 400);
+    }
+    
+    // Validate audioStreamId if provided
+    if (stitchConfig.audioStreamId) {
+      const audioStream = streamStore.getStreamById(stitchConfig.audioStreamId);
+      if (!audioStream) {
+        return sendError(res, 'Invalid audio stream ID', 400);
+      }
+      if (!audioStream.enabled) {
+        return sendError(res, 'Selected audio stream is not enabled', 400);
+      }
     }
     
     logger.info('Starting stream stitching with config:', stitchConfig);
@@ -150,7 +162,7 @@ async function updateStitchConfig(req, res, next) {
       return sendError(res, 'Cannot update config while stitching is running. Please stop first.', 400);
     }
     
-    const { layout, resolution, framerate, bitrate, outputFormat } = req.body;
+    const { layout, resolution, framerate, bitrate, outputFormat, audioStreamId } = req.body;
     
     const updatedConfig = stitchStore.updateStitchConfig({
       layout,
@@ -158,6 +170,7 @@ async function updateStitchConfig(req, res, next) {
       framerate,
       bitrate,
       outputFormat,
+      audioStreamId,
     });
     
     logger.info('Stitch configuration updated:', updatedConfig);
