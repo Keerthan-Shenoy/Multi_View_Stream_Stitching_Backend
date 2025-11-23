@@ -73,25 +73,13 @@ async function startStitching(streams, stitchConfig) {
       args.push('-filter_complex', filterComplex);
     }
     
-    // Map video output
-    if (filterComplex) {
-      args.push('-map', '[outv]');
-    } else {
-      args.push('-map', '0:v');
-    }
-    
-    // Map audio from selected stream or disable audio
+    // Get audio stream index for mapping
     const audioStreamIndex = getAudioStreamIndex(usedStreams, stitchConfig.audioStreamId);
     
     if (audioStreamIndex >= 0) {
       logger.info(`Using audio from stream index ${audioStreamIndex} (ID: ${stitchConfig.audioStreamId})`);
-      args.push('-map', `${audioStreamIndex}:a`);
-      args.push('-c:a', 'aac');
-      args.push('-b:a', '128k');
-      args.push('-ar', '44100');
     } else {
       logger.info('No audio selected - output will have no audio track');
-      args.push('-an'); // Disable audio
     }
     
     // Get video encoding options
@@ -99,8 +87,25 @@ async function startStitching(streams, stitchConfig) {
     const outputFormat = stitchConfig.outputFormat || 'hls';
     
     // Configure HLS output
-    if (outputFormat === 'hls' || outputFormat === 'both') {
+    if (outputFormat === 'hls') {
       const hlsConfig = getHlsOutputConfig(filterComplex);
+      
+      // Map video output for HLS
+      if (filterComplex) {
+        args.push('-map', '[outv]');
+      } else {
+        args.push('-map', '0:v');
+      }
+      
+      // Map audio for HLS
+      if (audioStreamIndex >= 0) {
+        args.push('-map', `${audioStreamIndex}:a`);
+        args.push('-c:a', 'aac');
+        args.push('-b:a', '128k');
+        args.push('-ar', '44100');
+      } else {
+        args.push('-an');
+      }
       
       // Don't use the map options from hlsConfig as we already added them
       const hlsOptions = hlsConfig.options.filter(opt => opt !== '-map' && opt !== '[outv]' && opt !== '0:v');
@@ -113,8 +118,25 @@ async function startStitching(streams, stitchConfig) {
     }
     
     // Configure SRT output
-    if (outputFormat === 'srt' || outputFormat === 'both') {
+    if (outputFormat === 'srt') {
       const srtConfig = getSrtOutputConfig(filterComplex);
+      
+      // Map video output for SRT
+      if (filterComplex) {
+        args.push('-map', '[outv]');
+      } else {
+        args.push('-map', '0:v');
+      }
+      
+      // Map audio for SRT
+      if (audioStreamIndex >= 0) {
+        args.push('-map', `${audioStreamIndex}:a`);
+        args.push('-c:a', 'aac');
+        args.push('-b:a', '128k');
+        args.push('-ar', '44100');
+      } else {
+        args.push('-an');
+      }
       
       // Don't use the map options from srtConfig as we already added them
       const srtOptions = srtConfig.options.filter(opt => opt !== '-map' && opt !== '[outv]' && opt !== '0:v');

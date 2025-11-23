@@ -52,10 +52,10 @@ async function startStitching(req, res, next) {
     // Build output URLs
     const srtPort = config.srt.outputPort;
     const outputUrls = {
-      hls: (stitchConfig.outputFormat === 'hls' || stitchConfig.outputFormat === 'both')
+      hls: stitchConfig.outputFormat === 'hls'
         ? `http://${req.hostname}:${config.server.port}/output/playlist.m3u8`
         : null,
-      srt: (stitchConfig.outputFormat === 'srt' || stitchConfig.outputFormat === 'both')
+      srt: stitchConfig.outputFormat === 'srt'
         ? `srt://${req.hostname}:${srtPort}`
         : null,
     };
