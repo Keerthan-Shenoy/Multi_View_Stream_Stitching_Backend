@@ -4,6 +4,19 @@
 function getLayoutDimensions(layout, resolution) {
   const [resWidth, resHeight] = resolution.split('x').map(Number);
   
+  // Parse dynamic layouts like "2x2", "3x2", "4x3", etc.
+  const match = layout.match(/^(\d+)x(\d+)$/);
+  
+  if (match) {
+    const cols = parseInt(match[1], 10);
+    const rows = parseInt(match[2], 10);
+    const cellWidth = Math.floor(resWidth / cols);
+    const cellHeight = Math.floor(resHeight / rows);
+    
+    return { rows, cols, cellWidth, cellHeight, resWidth, resHeight };
+  }
+  
+  // Fallback to predefined layouts
   const layouts = {
     '1x1': { rows: 1, cols: 1 },
     '2x2': { rows: 2, cols: 2 },

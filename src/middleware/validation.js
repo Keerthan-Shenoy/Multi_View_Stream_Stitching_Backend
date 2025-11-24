@@ -43,7 +43,24 @@ exports.validateStream = (req, res, next) => {
  */
 exports.validateStitchConfig = (req, res, next) => {
   const schema = Joi.object({
-    layout: Joi.string().valid('1x1', '2x2', '3x3', '4x4').default('4x4'),
+    layout: Joi.string()
+      .pattern(/^\d+x\d+$/)
+      .default('4x4')
+      .description('Grid layout in format like 1x1, 2x1, 2x2, 3x2, 3x3, 4x3, 4x4'),
+    layoutMetadata: Joi.object({
+      cols: Joi.number().integer().min(1).max(4),
+      rows: Joi.number().integer().min(1).max(4),
+      streamCount: Joi.number().integer().min(0).max(16),
+      positions: Joi.array().items(
+        Joi.object({
+          streamIndex: Joi.number().integer().min(0),
+          row: Joi.number().integer().min(0),
+          col: Joi.number().min(0), // Can be fractional for centering
+          actualCol: Joi.number().integer().min(0),
+          isCentered: Joi.boolean().optional()
+        })
+      )
+    }).optional().description('Layout metadata for centered positioning'),
     resolution: Joi.string().pattern(/^\d+x\d+$/).default('1920x1080'),
     framerate: Joi.number().min(15).max(60).default(30),
     bitrate: Joi.string().pattern(/^\d+[kKmM]?$/).default('4000k'),
