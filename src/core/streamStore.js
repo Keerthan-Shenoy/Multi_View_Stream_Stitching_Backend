@@ -121,6 +121,24 @@ function getStreamCount() {
   return streams.length;
 }
 
+/**
+ * Get next available position (0-15)
+ * Finds the smallest unused position number
+ */
+function getNextAvailablePosition() {
+  const usedPositions = streams.map(s => s.position).sort((a, b) => a - b);
+  
+  // Find first gap in positions (0-15)
+  for (let i = 0; i < 16; i++) {
+    if (!usedPositions.includes(i)) {
+      return i;
+    }
+  }
+  
+  // All positions taken (should not reach here due to maxStreams check)
+  return null;
+}
+
 module.exports = {
   getAllStreams,
   getStreamById,
@@ -131,4 +149,5 @@ module.exports = {
   isPositionTaken,
   getEnabledStreams,
   getStreamCount,
+  getNextAvailablePosition,
 };

@@ -43,21 +43,30 @@ async function getStreamById(req, res, next) {
  */
 async function addStream(req, res, next) {
   try {
-    const { name, url, position, enabled, srtParams } = req.body;
+    let { name, url, position, enabled, srtParams } = req.body;
     
     // Check max streams limit
     if (streamStore.getStreamCount() >= config.streaming.maxStreams) {
       return sendError(res, `Maximum ${config.streaming.maxStreams} streams allowed`, 400);
     }
     
-    // Check if position is taken
-    if (streamStore.isPositionTaken(position)) {
-      return sendError(res, `Position ${position} is already occupied`, 400);
+    // Auto-assign position if not provided
+    if (position === undefined || position === null) {
+      position = streamStore.getNextAvailablePosition();
+      if (position === null) {
+        return sendError(res, 'No available positions', 400);
+      }
+      logger.info(`Auto-assigned position ${position} for stream: ${name}`);
+    } else {
+      // Check if manually specified position is taken
+      if (streamStore.isPositionTaken(position)) {
+        return sendError(res, `Position ${position} is already occupied`, 400);
+      }
     }
     
     const stream = streamStore.addStream({ name, url, position, enabled, srtParams });
     
-    logger.info(`Stream added: ${stream.id} - ${name}`);
+    logger.info(`Stream added: ${stream.id} - ${name} at position ${position}`);
     
     // Emit Socket.IO event
     const io = req.app.get('io');

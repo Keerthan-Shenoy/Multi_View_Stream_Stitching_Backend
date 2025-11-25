@@ -9,7 +9,7 @@ exports.validateStream = (req, res, next) => {
     url: Joi.string().required().uri({
       scheme: ['rtmp', 'rtsp', 'http', 'https', 'file', 'srt'],
     }),
-    position: Joi.number().required().min(0).max(15),
+    position: Joi.number().optional().min(0).max(15), // Optional - auto-assigned if not provided
     enabled: Joi.boolean().default(true),
     // SRT-specific parameters
     srtParams: Joi.object({
@@ -24,6 +24,7 @@ exports.validateStream = (req, res, next) => {
   const { error, value } = schema.validate(req.body);
 
   if (error) {
+    console.log('Validation error:', error);
     return res.status(400).json({
       success: false,
       error: 'Validation Error',
