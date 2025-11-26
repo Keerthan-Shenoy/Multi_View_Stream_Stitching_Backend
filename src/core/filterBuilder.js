@@ -21,18 +21,69 @@ const { getLayoutDimensions } = require('./layoutManager');
  * - 15 streams: 4x4 grid with bottom 3 centered
  * - 16 streams: 4x4 grid fully filled
  * 
+ * Includes audio visualization (vertical stereo decibel bars on left and right sides) when audio stream is selected
+ * Left channel bar is displayed on the left side, right channel bar on the right side
+ * The bars are displayed within the individual stream cell, not on the overall output
+ * 
  * @param {Array} streams - Array of stream objects
  * @param {Object} config - Configuration object with layout, resolution, etc.
  * @returns {string|null} FFmpeg filter complex string or null for single stream
  */
 function generateFilterComplex(streams, config) {
   const { layout, resolution, framerate, audioStreamId, layoutMetadata } = config;
-  const { rows, cols, cellWidth, cellHeight } = getLayoutDimensions(layout, resolution);
+  const { rows, cols, cellWidth, cellHeight, resWidth, resHeight } = getLayoutDimensions(layout, resolution);
   
   const streamCount = streams.length;
   
-  // If only 1 stream, no need for filter complex
+  // Handle single stream with audio visualization
   if (streamCount === 1) {
+    if (audioStreamId && streams[0].id === audioStreamId) {
+      const barWidth = 20; // Thin vertical bar
+      const barMaxHeight = resHeight - 40; // Leave margin for text
+      const barLeftX = 15; // Position left bar from left edge
+      const barRightX = resWidth - barWidth - 15; // Position right bar from right edge
+      const barY = resHeight - barMaxHeight - 10; // Position so bars are at bottom
+      
+      const filters = [];
+      
+      // Split audio into left and right channels
+      filters.push(
+        `[0:a]channelsplit=channel_layout=stereo[left][right]`
+      );
+      
+      // Create horizontal volume bar for left channel, then rotate to vertical
+      filters.push(
+        `[left]showvolume=f=1:b=0:w=${barMaxHeight}:h=${barWidth}:dm=1:ds=log[volbar_left_h]`
+      );
+      
+      // Create horizontal volume bar for right channel, then rotate to vertical
+      filters.push(
+        `[right]showvolume=f=1:b=0:w=${barMaxHeight}:h=${barWidth}:dm=1:ds=log[volbar_right_h]`
+      );
+      
+      // Rotate left bar 90 degrees counter-clockwise
+      filters.push(
+        `[volbar_left_h]transpose=2[volbar_left]`
+      );
+      
+      // Rotate right bar 90 degrees counter-clockwise
+      filters.push(
+        `[volbar_right_h]transpose=2[volbar_right]`
+      );
+      
+      // Overlay left bar on the left side
+      filters.push(
+        `[0:v][volbar_left]overlay=${barLeftX}:${barY}:format=auto[with_left]`
+      );
+      
+      // Overlay right bar on the right side
+      filters.push(
+        `[with_left][volbar_right]overlay=${barRightX}:${barY}:format=auto[outv]`
+      );
+      
+      return filters.join(';');
+    }
+    // No filter needed for single stream without audio visualization
     return null;
   }
   
@@ -52,10 +103,57 @@ function generateFilterComplex(streams, config) {
       const innerWidth = cellWidth - (borderWidth * 2);
       const innerHeight = cellHeight - (borderWidth * 2);
       
+      // Create vertical audio visualization bars for stereo (left and right channels)
+      const barWidth = 20; // Thin vertical bar
+      const barMaxHeight = innerHeight - 20; // Leave some margin
+      const barLeftX = 10; // Position left bar 10px from left edge
+      const barRightX = innerWidth - barWidth - 10; // Position right bar 10px from right edge
+      const barY = innerHeight - barMaxHeight - 10; // Position so bars are at bottom
+      
+      // Scale and pad the video
       filters.push(
         `[${i}:v]scale=${innerWidth}:${innerHeight}:force_original_aspect_ratio=decrease,` +
-        `pad=${innerWidth}:${innerHeight}:(ow-iw)/2:(oh-ih)/2,` +
-        `pad=${cellWidth}:${cellHeight}:${borderWidth}:${borderWidth}:white,` +
+        `pad=${innerWidth}:${innerHeight}:(ow-iw)/2:(oh-ih)/2[v${i}_base]`
+      );
+      
+      // Split audio into left and right channels
+      filters.push(
+        `[${i}:a]channelsplit=channel_layout=stereo[v${i}_left][v${i}_right]`
+      );
+      
+      // Create horizontal volume bar for left channel, then rotate to vertical
+      filters.push(
+        `[v${i}_left]showvolume=f=1:b=0:w=${barMaxHeight}:h=${barWidth}:dm=1:ds=log[v${i}_volbar_left_h]`
+      );
+      
+      // Create horizontal volume bar for right channel, then rotate to vertical
+      filters.push(
+        `[v${i}_right]showvolume=f=1:b=0:w=${barMaxHeight}:h=${barWidth}:dm=1:ds=log[v${i}_volbar_right_h]`
+      );
+      
+      // Rotate left bar 90 degrees counter-clockwise
+      filters.push(
+        `[v${i}_volbar_left_h]transpose=2[v${i}_volbar_left]`
+      );
+      
+      // Rotate right bar 90 degrees counter-clockwise
+      filters.push(
+        `[v${i}_volbar_right_h]transpose=2[v${i}_volbar_right]`
+      );
+      
+      // Overlay left bar on the left side of the video
+      filters.push(
+        `[v${i}_base][v${i}_volbar_left]overlay=${barLeftX}:${barY}[v${i}_with_left]`
+      );
+      
+      // Overlay right bar on the right side
+      filters.push(
+        `[v${i}_with_left][v${i}_volbar_right]overlay=${barRightX}:${barY}[v${i}_with_vol]`
+      );
+      
+      // Add white border
+      filters.push(
+        `[v${i}_with_vol]pad=${cellWidth}:${cellHeight}:${borderWidth}:${borderWidth}:white,` +
         `drawtext=text='${escapedName}':fontcolor=white:fontsize=16:box=1:boxcolor=black@0.5:boxborderw=5:x=10:y=10,` +
         `setsar=1[v${i}]`
       );
@@ -115,8 +213,11 @@ function generateFilterComplex(streams, config) {
     layoutPositions.push(`${xPos}_${yPos}`);
   }
   
+  // Check if we need audio visualization
+  const needsAudioViz = audioStreamId && getAudioStreamIndex(streams, audioStreamId) >= 0;
+  
   // Combine all inputs with xstack
-  // fill=black ensures any gaps are filled with black (though with centering, gaps are minimized)
+  // Output directly to [outv] since audio visualization is now embedded in individual streams
   const xstackFilter = `${totalInputs.join('')}xstack=inputs=${streamCount}:layout=${layoutPositions.join('|')}:fill=black[outv]`;
   filters.push(xstackFilter);
   
