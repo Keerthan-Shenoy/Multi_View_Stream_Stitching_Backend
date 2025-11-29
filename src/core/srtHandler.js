@@ -72,7 +72,7 @@ function buildSrtOutputUrl() {
   const srtMaxbw = process.env.SRT_OUTPUT_MAXBW || -1;
   const srtPbkeylen = process.env.SRT_OUTPUT_PBKEYLEN || 16;
   
-  return `srt://127.0.0.1:${srtPort}?mode=listener&latency=${srtLatency}&maxbw=${srtMaxbw}&pbkeylen=${srtPbkeylen}${srtPassphrase ? `&passphrase=${srtPassphrase}` : ''}`;
+  return `srt://0.0.0.0:${srtPort}?mode=listener&latency=${srtLatency}&maxbw=${srtMaxbw}&pbkeylen=${srtPbkeylen}${srtPassphrase ? `&passphrase=${srtPassphrase}` : ''}`;
 }
 
 module.exports = {
